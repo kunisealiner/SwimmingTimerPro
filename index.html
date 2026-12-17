@@ -1,0 +1,1278 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Swimming Master Pro v2</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Share+Tech+Mono&display=swap" rel="stylesheet">
+<style>
+  :root {
+    /* クラシック液晶（SEIKOスイミングマスター風グリーンLCD・黒文字） */
+    --bg: #1e2421;
+    --lcd-bg: #9fb494;
+    --panel: #2b332f;
+    --border: #6f8266;
+    --text: #e2e8f0;
+    --lcd-text: #000000;
+    --lcd-muted: #000000;
+    --muted: #94a3b8;
+    --accent: #0f3d2e;
+    --btn-start: #10b981;
+    --btn-stop: #ef4444;
+    --btn-lap: #2563eb;
+    --btn-reset: #475569;
+    --best: #f59e0b;
+    --shadow: 0 4px 0 rgba(0,0,0,0.45);
+  }
+  body.dark {
+    /* ダークモード（夜間・暗所プールサイド用） */
+    --bg: #050807;
+    --lcd-bg: #09120e;
+    --panel: #0e1412;
+    --border: #1e3328;
+    --text: #f1f5f9;
+    --lcd-text: #4ade80;
+    --lcd-muted: #22c55e;
+    --muted: #64748b;
+    --accent: #3ddc97;
+    --btn-start: #059669;
+    --btn-stop: #dc2626;
+    --btn-lap: #1d4ed8;
+    --btn-reset: #334155;
+    --best: #ffb703;
+    --shadow: 0 4px 0 rgba(0,0,0,0.7);
+  }
+  body.dark {
+    /* ダークモード */
+    --bg: #0f1419;
+    --lcd-bg: #151c22;
+    --panel: #1b242c;
+    --border: #334150;
+    --text: #e6f2ea;
+    --muted: #8fa3b0;
+    --accent: #3ddc97;
+    --btn-start: #1c7c54;
+    --btn-stop: #b83232;
+    --btn-lap: #225c99;
+    --btn-reset: #3b4754;
+    --best: #ffb703;
+    --shadow: 0 4px 0 rgba(0,0,0,0.6);
+  }
+  * {
+    box-sizing: border-box;
+    -webkit-tap-highlight-color: transparent;
+    user-select: none;
+  }
+  html, body {
+    margin: 0;
+    padding: 0;
+    height: 100%;
+    width: 100%;
+    background: var(--bg);
+    color: var(--text);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Hiragino Sans", "Noto Sans JP", sans-serif;
+    overflow: hidden;
+  }
+  .app {
+    display: flex;
+    flex-direction: column;
+    height: 100dvh;
+    max-width: 600px;
+    margin: 0 auto;
+    padding: 6px;
+    gap: 6px;
+  }
+
+  /* 上部サイクルタイマー常時表示バー */
+  .cycle-bar {
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    padding: 6px;
+    display: flex;
+    flex-direction: column;
+    gap: 5px;
+    flex-shrink: 0;
+  }
+  .cycle-bar-top {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+  }
+  .cycle-bar-title {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--muted);
+    letter-spacing: 0.04em;
+  }
+  .cycle-actions {
+    display: flex;
+    gap: 4px;
+  }
+  .mini-btn {
+    border: 1.5px solid var(--border);
+    background: var(--lcd-bg);
+    color: var(--text);
+    border-radius: 6px;
+    padding: 4px 8px;
+    font-size: 11px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .mini-btn:active { transform: scale(0.96); }
+  .mini-btn.primary { background: var(--btn-start); color: #fff; border-color: transparent; }
+  .mini-btn.danger { background: var(--btn-stop); color: #fff; border-color: transparent; }
+  .cycle-strip {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(105px, 1fr));
+    gap: 5px;
+    max-height: 80px;
+    overflow-y: auto;
+  }
+  .cycle-chip {
+    background: var(--lcd-bg);
+    color: var(--lcd-text);
+    border: 1.5px solid var(--border);
+    border-left: 5px solid #2b7a78;
+    border-radius: 7px;
+    padding: 4px 6px;
+    cursor: pointer;
+    position: relative;
+    overflow: hidden;
+  }
+  .cycle-chip:active { transform: scale(0.98); }
+  .cycle-chip-head {
+    display: flex;
+    justify-content: space-between;
+    font-size: 10px;
+    font-weight: 800;
+  }
+  .cycle-chip-time {
+    font-family: "Share Tech Mono", monospace;
+    font-size: 19px;
+    font-weight: 900;
+    line-height: 1.1;
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+  }
+  .cycle-chip-sub {
+    font-size: 10px;
+    font-weight: 700;
+    color: var(--lcd-muted);
+    font-family: sans-serif;
+  }
+  /* LCD 3段表示（SEIKO風） */
+  .lcd {
+    background: var(--lcd-bg);
+    color: var(--lcd-text);
+    border: 4px solid var(--border);
+    border-radius: 14px;
+    padding: 10px 14px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    font-family: "Share Tech Mono", monospace;
+    font-variant-numeric: tabular-nums;
+    box-shadow: inset 0 4px 12px rgba(0,0,0,0.28);
+    flex-shrink: 0;
+  }
+  .lcd-topbar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1.5px solid rgba(17,25,18,0.18);
+    padding-bottom: 6px;
+    margin-bottom: 2px;
+  }
+  body.dark .lcd-topbar {
+    border-bottom-color: rgba(74,222,128,0.18);
+  }
+  .lcd-badge {
+    background: var(--lcd-text);
+    color: var(--lcd-bg);
+    border-radius: 5px;
+    padding: 2px 6px;
+    font-size: 11px;
+    font-weight: 800;
+    font-family: sans-serif;
+    letter-spacing: 0.04em;
+  }
+  .lcd-dist-select {
+    background: transparent;
+    color: var(--lcd-text);
+    border: 1.5px solid rgba(17,25,18,0.45);
+    border-radius: 6px;
+    padding: 2px 6px;
+    font-size: 12px;
+    font-weight: 800;
+    font-family: "Share Tech Mono", monospace;
+  }
+  body.dark .lcd-dist-select {
+    border-color: rgba(74,222,128,0.45);
+  }
+  .lcd-dist-select option {
+    color: #111;
+    background: #fff;
+  }
+  .lcd-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    border-bottom: 1.5px solid rgba(17,25,18,0.16);
+    padding: 5px 0;
+  }
+  body.dark .lcd-row {
+    border-bottom-color: rgba(74,222,128,0.16);
+  }
+  .lcd-row:last-child { border-bottom: none; padding-bottom: 2px; }
+  .lcd-label {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--lcd-muted);
+    font-family: sans-serif;
+    letter-spacing: 0.08em;
+  }
+  .lcd-val-sm { font-size: 32px; font-weight: 800; letter-spacing: 0.03em; line-height: 1.05; }
+  .lcd-val-md { font-size: 38px; font-weight: 800; letter-spacing: 0.03em; line-height: 1.05; }
+  .lcd-val-lg { font-size: 52px; font-weight: 900; letter-spacing: 0.03em; line-height: 1.02; }
+  .lcd-meta {
+    font-size: 11px;
+    font-weight: 700;
+    color: var(--lcd-muted);
+    font-family: sans-serif;
+  }
+  .cycle-bar.collapsed .cycle-strip {
+    display: none;
+  }
+  .cycle-bar.collapsed .cycle-actions {
+    display: none;
+  }
+  .cycle-progress-fill {
+    height: 100%;
+    width: 0%;
+    transition: width 0.08s linear;
+  }
+
+  /* ヘッダータブ */
+  .header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 4px;
+    flex-shrink: 0;
+  }
+  .tabs {
+    display: flex;
+    gap: 4px;
+    flex: 1;
+  }
+  .tab {
+    flex: 1;
+    padding: 8px 4px;
+    font-size: 12px;
+    font-weight: 800;
+    text-align: center;
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 8px;
+    cursor: pointer;
+  }
+  .tab.active {
+    background: var(--text);
+    color: var(--lcd-bg);
+  }
+  .icon-btn {
+    border: 2px solid var(--border);
+    background: var(--panel);
+    color: var(--text);
+    border-radius: 8px;
+    padding: 6px 10px;
+    font-size: 14px;
+    font-weight: 700;
+    cursor: pointer;
+  }
+
+  /* メイン領域 */
+  .view {
+    display: none;
+    flex: 1;
+    flex-direction: column;
+    gap: 6px;
+    min-height: 0;
+  }
+  .view.active { display: flex; }
+
+  /* LCD 3段表示 */
+  .lcd {
+    background: var(--lcd-bg);
+    border: 3px solid var(--border);
+    border-radius: 12px;
+    padding: 10px 12px;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    font-family: "Courier New", Courier, monospace;
+    font-variant-numeric: tabular-nums;
+    box-shadow: inset 0 2px 6px rgba(0,0,0,0.16);
+    flex-shrink: 0;
+  }
+  .lcd-row {
+    display: flex;
+    justify-content: space-between;
+    align-items: baseline;
+    border-bottom: 1px dashed rgba(0,0,0,0.18);
+    padding: 3px 0;
+  }
+  .lcd-row:last-child { border-bottom: none; }
+  .lcd-label {
+    font-size: 11px;
+    font-weight: 800;
+    color: var(--lcd-muted);
+    font-family: sans-serif;
+  }
+  .lcd-val-sm { font-size: 26px; font-weight: 800; letter-spacing: 1px; }
+  .lcd-val-md { font-size: 32px; font-weight: 800; letter-spacing: 1px; }
+  .lcd-val-lg { font-size: 46px; font-weight: 900; letter-spacing: 1px; line-height: 1.05; }
+  .lcd-meta {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--lcd-muted);
+    font-family: sans-serif;
+  }
+  .lcd-val-sm { font-size: 26px; font-weight: 800; letter-spacing: 1px; }
+  .lcd-val-md { font-size: 32px; font-weight: 800; letter-spacing: 1px; }
+  .lcd-val-lg { font-size: 46px; font-weight: 900; letter-spacing: 1px; line-height: 1.05; }
+  .lcd-meta {
+    font-size: 12px;
+    font-weight: 700;
+    color: var(--muted);
+    font-family: sans-serif;
+  }
+
+  .settings-strip {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 6px;
+    background: var(--panel);
+    border: 1.5px solid var(--border);
+    border-radius: 8px;
+    padding: 6px 8px;
+    font-size: 12px;
+    font-weight: 800;
+    flex-shrink: 0;
+  }
+  .sub-action-bar {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 8px;
+    padding: 0 2px;
+    flex-shrink: 0;
+  }
+  .btn-reset-pill {
+    padding: 6px 12px;
+    border-radius: 10px;
+    background: rgba(120, 53, 15, 0.55);
+    border: 1.5px solid rgba(245, 158, 11, 0.45);
+    color: #fde68a;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .btn-reset-pill:active { transform: scale(0.96); }
+  .btn-sub-pill {
+    padding: 6px 11px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.09);
+    border: 1.5px solid rgba(255, 255, 255, 0.16);
+    color: #e2e8f0;
+    font-size: 12px;
+    font-weight: 800;
+    cursor: pointer;
+  }
+  .btn-sub-pill:active { transform: scale(0.96); }
+  select, input[type="number"], input[type="text"] {
+    background: var(--lcd-bg);
+    color: var(--text);
+    border: 1.5px solid var(--border);
+    border-radius: 6px;
+    padding: 4px 6px;
+    font-size: 13px;
+    font-weight: 700;
+  }
+
+  /* 履歴リスト（画像デザイン再現） */
+  .history-box {
+    flex: 1;
+    background: rgba(0, 0, 0, 0.28);
+    border: 1.5px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+    overflow: hidden;
+  }
+  .history-head-grid {
+    display: grid;
+    grid-template-columns: 76px 1fr 1fr 64px;
+    gap: 4px;
+    padding: 7px 12px;
+    font-size: 11px;
+    font-weight: 800;
+    color: #94a3b8;
+    background: rgba(0, 0, 0, 0.28);
+    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    flex-shrink: 0;
+  }
+  .history-list {
+    flex: 1;
+    overflow-y: auto;
+    padding: 6px 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    font-family: "Share Tech Mono", monospace;
+    font-size: 13px;
+  }
+  .lap-item {
+    display: grid;
+    grid-template-columns: 76px 1fr 1fr 64px;
+    gap: 4px;
+    padding: 8px 10px;
+    border-radius: 10px;
+    background: rgba(255, 255, 255, 0.05);
+    border: 1.5px solid rgba(255, 255, 255, 0.06);
+    color: #e2e8f0;
+    align-items: center;
+  }
+  .lap-item.best {
+    background: rgba(16, 185, 129, 0.18);
+    border-color: rgba(52, 211, 153, 0.55);
+    color: #a7f3d0;
+    font-weight: 800;
+  }
+  .best-badge {
+    display: inline-block;
+    background: #34d399;
+    color: #022c22;
+    font-family: sans-serif;
+    font-size: 9px;
+    font-weight: 900;
+    padding: 1px 5px;
+    border-radius: 4px;
+    margin-left: 4px;
+    vertical-align: middle;
+  }
+  .lap-val-main {
+    font-size: 15px;
+    font-weight: 800;
+    text-align: right;
+  }
+  .lap-val-sub {
+    font-size: 13px;
+    text-align: right;
+    opacity: 0.85;
+  }
+  .lap-val-pace {
+    font-size: 12px;
+    text-align: right;
+    opacity: 0.78;
+  }
+
+  /* 超大型ボタン */
+  .controls {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 8px;
+    flex-shrink: 0;
+  }
+  .big-btn {
+    border: none;
+    border-radius: 14px;
+    color: #fff;
+    font-weight: 900;
+    font-size: 20px;
+    height: 94px;
+    cursor: pointer;
+    box-shadow: var(--shadow);
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    align-items: center;
+    gap: 3px;
+    touch-action: manipulation;
+  }
+  .big-btn:active {
+    transform: translateY(3px);
+    box-shadow: none;
+  }
+  .big-btn small {
+    font-size: 11px;
+    opacity: 0.9;
+    font-weight: 700;
+  }
+  .btn-start { background: var(--btn-start); }
+  .btn-stop { background: var(--btn-stop); }
+  .btn-lap { background: var(--btn-lap); }
+  .btn-reset-sm {
+    height: 34px;
+    border: 1.5px solid var(--border);
+    border-radius: 7px;
+    background: var(--btn-reset);
+    color: #fff;
+    font-weight: 800;
+    font-size: 12px;
+    padding: 0 12px;
+    cursor: pointer;
+  }
+
+  /* サイクル設定タブ */
+  .team-list {
+    flex: 1;
+    overflow-y: auto;
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    padding-right: 2px;
+  }
+  .team-card {
+    background: var(--panel);
+    border: 2px solid var(--border);
+    border-radius: 10px;
+    padding: 8px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+  }
+  .team-card-row {
+    display: flex;
+    gap: 6px;
+    align-items: center;
+    flex-wrap: wrap;
+    font-size: 12px;
+    font-weight: 700;
+  }
+  .team-card input[type="text"] { width: 92px; }
+  .team-card input[type="number"] { width: 64px; }
+  .team-card input[type="color"] {
+    width: 32px;
+    height: 28px;
+    border: none;
+    background: transparent;
+    cursor: pointer;
+    padding: 0;
+  }
+
+  /* リセット確認モーダル & トースト */
+  .modal-bg {
+    position: fixed;
+    inset: 0;
+    background: rgba(0,0,0,0.58);
+    display: none;
+    justify-content: center;
+    align-items: center;
+    z-index: 100;
+    padding: 20px;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: var(--panel);
+    border: 3px solid var(--border);
+    border-radius: 14px;
+    padding: 18px;
+    width: 100%;
+    max-width: 320px;
+    text-align: center;
+    box-shadow: 0 12px 30px rgba(0,0,0,0.45);
+  }
+  .modal p { font-weight: 800; margin: 0 0 16px; font-size: 14px; }
+  .modal-btns { display: flex; gap: 8px; }
+  .modal-btns button {
+    flex: 1;
+    padding: 10px;
+    border-radius: 8px;
+    font-weight: 800;
+    border: none;
+    cursor: pointer;
+    font-size: 13px;
+  }
+  #toast {
+    position: fixed;
+    bottom: 20px;
+    left: 50%;
+    transform: translateX(-50%) translateY(80px);
+    background: rgba(15, 23, 42, 0.92);
+    color: #fff;
+    padding: 8px 16px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    transition: transform 0.22s ease;
+    z-index: 120;
+    pointer-events: none;
+  }
+  #toast.show { transform: translateX(-50%) translateY(0); }
+</style>
+</head>
+<body>
+<div class="app">
+  <!-- 上部サイクルタイマー常時表示バー -->
+  <div class="cycle-bar" id="cycleBar">
+    <div class="cycle-bar-top">
+      <button class="mini-btn" id="toggleCycleBarBtn" style="border:none; background:transparent; color:var(--text); padding:2px 4px; font-size:11px; display:flex; align-items:center; gap:4px;">
+        <span id="cycleToggleIcon">▼</span>
+        <span class="cycle-bar-title">CYCLE TIMERS (同時並行)</span>
+      </button>
+      <div class="cycle-actions">
+        <button class="mini-btn primary" id="cycleAllStartBtn">全スタート</button>
+        <button class="mini-btn" id="cycleAllPauseBtn">全停止</button>
+        <button class="mini-btn danger" id="cycleAllResetBtn">全リセット</button>
+      </div>
+    </div>
+    <div class="cycle-strip" id="cycleStrip"></div>
+  </div>
+
+  <!-- タブ・ツールバー -->
+  <div class="header">
+    <div class="tabs">
+      <div class="tab active" data-tab="sw">計測 (3段)</div>
+      <div class="tab" data-tab="pitch">ピッチ計</div>
+      <div class="tab" data-tab="cycle">サイクル設定</div>
+    </div>
+    <button class="icon-btn" id="soundBtn" title="全体の音ON/OFF">🔊</button>
+    <button class="icon-btn" id="themeBtn" title="液晶テーマ切替">🌙</button>
+  </div>
+
+  <!-- 1. ストップウォッチタブ -->
+  <div class="view active" id="view-sw">
+    <div class="lcd">
+      <div class="lcd-topbar">
+        <div style="display:flex; align-items:center; gap:8px;">
+          <span class="lcd-badge">SWIM</span>
+          <span class="lcd-label">1/100s</span>
+        </div>
+        <div style="display:flex; align-items:center; gap:6px;">
+          <span class="lcd-label">距離:</span>
+          <select id="lapDist" class="lcd-dist-select">
+            <option value="25">25m</option>
+            <option value="50" selected>50m</option>
+            <option value="100">100m</option>
+          </select>
+        </div>
+      </div>
+      <div class="lcd-row">
+        <div>
+          <div class="lcd-label">SPLIT</div>
+          <div class="lcd-meta">LAP #<span id="lapCount">000</span></div>
+        </div>
+        <div class="lcd-val-md" id="dispSplit">0:00.00</div>
+      </div>
+      <div class="lcd-row">
+        <div>
+          <div class="lcd-label">LAP</div>
+          <div class="lcd-meta">100m換算 <span id="dispPace">--:--.--</span></div>
+        </div>
+        <div class="lcd-val-sm" id="dispLap">0:00.00</div>
+      </div>
+      <div class="lcd-row">
+        <div>
+          <div class="lcd-label">TOTAL</div>
+          <div class="lcd-meta" id="runState">READY</div>
+        </div>
+        <div class="lcd-val-lg" id="dispTotal">0:00.00</div>
+      </div>
+    </div>
+
+    <div class="sub-action-bar">
+      <button class="btn-reset-pill" id="swResetBtn">↺ リセット (R)</button>
+      <div style="display:flex; gap:6px;">
+        <button class="btn-sub-pill" id="copyBtn">📋 コピー</button>
+        <button class="btn-sub-pill" id="csvBtn">⬇ CSV</button>
+      </div>
+    </div>
+
+    <div class="history-box">
+      <div class="history-head-grid">
+        <div>NO.</div>
+        <div style="text-align:right;">LAP</div>
+        <div style="text-align:right;">SPLIT</div>
+        <div style="text-align:right;">100m</div>
+      </div>
+      <div class="history-list" id="lapList"></div>
+    </div>
+
+    <div class="controls">
+      <button class="big-btn btn-lap" id="lapBtn">LAP<small>SPLIT (Enter / ↓)</small></button>
+      <button class="big-btn btn-start" id="startStopBtn">START<small>STOP (Space / ↑)</small></button>
+    </div>
+  </div>
+
+  <!-- 2. ピッチ計タブ -->
+  <div class="view" id="view-pitch">
+    <div class="lcd" style="text-align:center;">
+      <div class="lcd-label">STROKE RATE (spm)</div>
+      <div class="lcd-val-lg" id="pitchSpm">--.-</div>
+      <div class="lcd-meta" id="pitchSub">1ストローク: --.-- 秒 / 状態: 待機中</div>
+    </div>
+
+    <div class="settings-strip">
+      <label>基準ストローク数:
+        <select id="pitchStrokes">
+          <option value="1">1 ストローク</option>
+          <option value="3" selected>3 ストローク (SEIKO標準)</option>
+          <option value="5">5 ストローク</option>
+        </select>
+      </label>
+      <button class="btn-reset-sm" id="pitchClearBtn">履歴消去</button>
+    </div>
+
+    <div class="history-box">
+      <div class="history-head"><span>ピッチ計測履歴</span></div>
+      <div class="history-list" id="pitchList"></div>
+    </div>
+
+    <button class="big-btn btn-start" id="pitchTapBtn" style="width:100%; height:110px;">
+      PITCH TAP<small>1回目で開始 ／ 2回目で算出</small>
+    </button>
+  </div>
+
+  <!-- 3. サイクル設定タブ -->
+  <div class="view" id="view-cycle">
+    <div class="settings-strip">
+      <span>複数チームのサイクル・本数・遅延を設定</span>
+      <button class="mini-btn primary" id="addTeamBtn">＋ チーム追加</button>
+    </div>
+    <div class="team-list" id="teamList"></div>
+  </div>
+</div>
+
+<!-- リセット確認モーダル -->
+<div class="modal-bg" id="resetModal">
+  <div class="modal">
+    <p>計測タイムとラップ履歴をリセットしますか？</p>
+    <div class="modal-btns">
+      <button style="background:var(--btn-reset); color:#fff;" id="cancelResetBtn">キャンセル</button>
+      <button style="background:var(--btn-stop); color:#fff;" id="confirmResetBtn">リセットする</button>
+    </div>
+  </div>
+</div>
+
+<!-- トースト通知 -->
+<div id="toast">通知</div>
+
+<script>
+(() => {
+  /* =========================
+     トースト通知
+  ========================= */
+  const toastEl = document.getElementById('toast');
+  let toastTimer = null;
+  function showToast(msg) {
+    toastEl.textContent = msg;
+    toastEl.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => toastEl.classList.remove('show'), 2000);
+  }
+
+  /* =========================
+     Web Audio API 電子音
+  ========================= */
+  let soundOn = true;
+  let audioCtx = null;
+  function beep(freq = 880, dur = 0.08, vol = 0.15) {
+    if (!soundOn) return;
+    try {
+      if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+      if (audioCtx.state === 'suspended') audioCtx.resume();
+      const osc = audioCtx.createOscillator();
+      const gain = audioCtx.createGain();
+      osc.type = 'square';
+      osc.frequency.value = freq;
+      gain.gain.value = vol;
+      osc.connect(gain);
+      gain.connect(audioCtx.destination);
+      osc.start();
+      osc.stop(audioCtx.currentTime + dur);
+    } catch (e) {}
+  }
+
+  /* =========================
+     フォーマッター
+  ========================= */
+  function fmtTime(ms) {
+    const t = Math.max(0, Math.floor(ms));
+    const cs = Math.floor((t % 1000) / 10);
+    const s = Math.floor(t / 1000) % 60;
+    const m = Math.floor(t / 60000);
+    return `${String(m).padStart(2,'0')}:${String(s).padStart(2,'0')}.${String(cs).padStart(2,'0')}`;
+  }
+  function fmtPace(ms, dist) {
+    const per100 = (ms / 1000) * (100 / dist);
+    const m = Math.floor(per100 / 60);
+    const s = (per100 % 60).toFixed(1).padStart(4, '0');
+    return `${m}:${s}`;
+  }
+  function fmtSec(sec) {
+    const s = Math.max(0, Math.ceil(sec));
+    const m = Math.floor(s / 60);
+    const r = s % 60;
+    return m > 0 ? `${m}:${String(r).padStart(2,'0')}` : `${r}s`;
+  }
+
+  /* =========================
+     タブ・テーマ・音ボタン
+  ========================= */
+  const cycleBarEl = document.getElementById('cycleBar');
+  const toggleCycleBarBtn = document.getElementById('toggleCycleBarBtn');
+  const cycleToggleIcon = document.getElementById('cycleToggleIcon');
+  if (localStorage.getItem('sm_v2_cycle_hidden') === '1') {
+    cycleBarEl.classList.add('collapsed');
+    cycleToggleIcon.textContent = '▶';
+  }
+  toggleCycleBarBtn.addEventListener('click', () => {
+    const isCollapsed = cycleBarEl.classList.toggle('collapsed');
+    cycleToggleIcon.textContent = isCollapsed ? '▶' : '▼';
+    localStorage.setItem('sm_v2_cycle_hidden', isCollapsed ? '1' : '0');
+  });
+
+  document.querySelectorAll('.tab').forEach(tab => {
+    tab.addEventListener('click', () => {
+      document.querySelectorAll('.tab').forEach(t => t.classList.remove('active'));
+      document.querySelectorAll('.view').forEach(v => v.classList.remove('active'));
+      tab.classList.add('active');
+      document.getElementById('view-' + tab.dataset.tab).classList.add('active');
+    });
+  });
+
+  document.getElementById('soundBtn').addEventListener('click', e => {
+    soundOn = !soundOn;
+    e.currentTarget.textContent = soundOn ? '🔊' : '🔇';
+    if (soundOn) beep(1000, 0.05);
+    showToast(soundOn ? '音: ON' : '音: OFF');
+  });
+
+  const themeBtn = document.getElementById('themeBtn');
+  if (localStorage.getItem('sm_v2_theme') === 'dark') {
+    document.body.classList.add('dark');
+    themeBtn.textContent = '☀️';
+  }
+  themeBtn.addEventListener('click', () => {
+    const isDark = document.body.classList.toggle('dark');
+    themeBtn.textContent = isDark ? '☀️' : '🌙';
+    localStorage.setItem('sm_v2_theme', isDark ? 'dark' : 'classic');
+  });
+
+  /* =========================
+     1. ストップウォッチ
+  ========================= */
+  let running = false, startTs = 0, elapsed = 0, lastSplit = 0;
+  let laps = JSON.parse(localStorage.getItem('sm_v2_laps') || '[]');
+  if (laps.length > 0) {
+    lastSplit = laps[laps.length - 1].split;
+    elapsed = lastSplit;
+  }
+
+  const dispTotal = document.getElementById('dispTotal');
+  const dispSplit = document.getElementById('dispSplit');
+  const dispLap = document.getElementById('dispLap');
+  const dispPace = document.getElementById('dispPace');
+  const lapCountEl = document.getElementById('lapCount');
+  const runStateEl = document.getElementById('runState');
+  const startStopBtn = document.getElementById('startStopBtn');
+  const lapDistEl = document.getElementById('lapDist');
+  const lapListEl = document.getElementById('lapList');
+
+  function renderLaps() {
+    lapCountEl.textContent = String(laps.length).padStart(3, '0');
+    if (laps.length === 0) {
+      lapListEl.innerHTML = '<div style="padding:18px;text-align:center;color:#64748b;font-family:sans-serif;font-size:12px;">まだ記録がありません</div>';
+      dispSplit.textContent = '0:00.00';
+      dispLap.textContent = '0:00.00';
+      dispPace.textContent = '--:--.--';
+      return;
+    }
+    const minLap = Math.min(...laps.map(l => l.lap));
+    const dist = Number(lapDistEl.value);
+    const last = laps[laps.length - 1];
+    dispSplit.textContent = fmtTime(last.split);
+    dispLap.textContent = fmtTime(last.lap);
+    dispPace.textContent = fmtPace(last.lap, dist);
+    if (!running) dispTotal.textContent = fmtTime(elapsed);
+
+    lapListEl.innerHTML = laps.slice().reverse().map((l, idx) => {
+      const num = laps.length - idx;
+      const isBest = l.lap === minLap && laps.length > 1;
+      return `<div class="lap-item ${isBest ? 'best' : ''}">
+        <div style="display:flex;align-items:center;">
+          <span>${String(num).padStart(3,'0')}</span>
+          ${isBest ? '<span class="best-badge">BEST</span>' : ''}
+        </div>
+        <div class="lap-val-main">${fmtTime(l.lap)}</div>
+        <div class="lap-val-sub">${fmtTime(l.split)}</div>
+        <div class="lap-val-pace">${fmtPace(l.lap, dist)}</div>
+      </div>`;
+    }).join('');
+  }
+  function saveLaps() { localStorage.setItem('sm_v2_laps', JSON.stringify(laps)); }
+
+  function toggleStartStop() {
+    if (!running) {
+      running = true;
+      startTs = performance.now() - elapsed;
+      startStopBtn.innerHTML = 'STOP<small>Space / ↑ キー</small>';
+      startStopBtn.classList.remove('btn-start');
+      startStopBtn.classList.add('btn-stop');
+      runStateEl.textContent = 'RUNNING';
+      beep(1200, 0.08);
+    } else {
+      running = false;
+      elapsed = performance.now() - startTs;
+      startStopBtn.innerHTML = 'START<small>Space / ↑ キー</small>';
+      startStopBtn.classList.remove('btn-stop');
+      startStopBtn.classList.add('btn-start');
+      runStateEl.textContent = 'STOPPED';
+      beep(700, 0.1);
+    }
+  }
+  function recordLap() {
+    if (!running && elapsed === 0) return;
+    const nowTotal = running ? (performance.now() - startTs) : elapsed;
+    const lapTime = nowTotal - lastSplit;
+    lastSplit = nowTotal;
+    laps.push({ split: nowTotal, lap: lapTime });
+    saveLaps();
+    renderLaps();
+    beep(1600, 0.05);
+  }
+  startStopBtn.addEventListener('click', toggleStartStop);
+  document.getElementById('lapBtn').addEventListener('click', recordLap);
+  lapDistEl.addEventListener('change', renderLaps);
+
+  // リセット確認モーダル
+  const resetModal = document.getElementById('resetModal');
+  document.getElementById('swResetBtn').addEventListener('click', () => resetModal.classList.add('open'));
+  document.getElementById('cancelResetBtn').addEventListener('click', () => resetModal.classList.remove('open'));
+  document.getElementById('confirmResetBtn').addEventListener('click', () => {
+    running = false; elapsed = 0; lastSplit = 0; laps = [];
+    saveLaps(); renderLaps();
+    dispTotal.textContent = '00:00.00';
+    startStopBtn.innerHTML = 'START<small>Space / ↑ キー</small>';
+    startStopBtn.classList.remove('btn-stop');
+    startStopBtn.classList.add('btn-start');
+    runStateEl.textContent = 'READY';
+    resetModal.classList.remove('open');
+    beep(520, 0.08);
+    showToast('リセットしました');
+  });
+
+  // コピー（iFrame対応 execCommand 使用） & CSV
+  document.getElementById('copyBtn').addEventListener('click', () => {
+    if (laps.length === 0) { showToast('コピーする記録がありません'); return; }
+    const dist = Number(lapDistEl.value);
+    const txt = laps.map((l, i) => `#${i+1}\t${fmtTime(l.lap)}\t${fmtTime(l.split)}\t100m:${fmtPace(l.lap, dist)}`).join('\n');
+    const ta = document.createElement('textarea');
+    ta.value = txt;
+    ta.style.position = 'fixed';
+    ta.style.opacity = '0';
+    document.body.appendChild(ta);
+    ta.select();
+    try {
+      document.execCommand('copy');
+      showToast('記録をコピーしました');
+    } catch (e) {
+      showToast('コピーに失敗しました');
+    }
+    document.body.removeChild(ta);
+    beep(1400, 0.05);
+  });
+
+  document.getElementById('csvBtn').addEventListener('click', () => {
+    if (laps.length === 0) { showToast('出力する記録がありません'); return; }
+    const dist = Number(lapDistEl.value);
+    const csv = 'No,Lap,Split,Pace100m\n' + laps.map((l, i) => `${i+1},${fmtTime(l.lap)},${fmtTime(l.split)},${fmtPace(l.lap, dist)}`).join('\n');
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+    a.download = 'swim_laps.csv';
+    a.click();
+    showToast('CSVをダウンロードしました');
+  });
+
+  // キーボードショートカット
+  window.addEventListener('keydown', e => {
+    if (['INPUT', 'SELECT'].includes(document.activeElement.tagName)) return;
+    if (e.repeat) return;
+    if (e.code === 'Space' || e.code === 'ArrowUp') { e.preventDefault(); toggleStartStop(); }
+    if (e.code === 'Enter' || e.code === 'ArrowDown') { e.preventDefault(); recordLap(); }
+  });
+
+  /* =========================
+     2. ピッチ計
+  ========================= */
+  let pitchStart = null;
+  let pitches = JSON.parse(localStorage.getItem('sm_v2_pitches') || '[]');
+  const pitchSpmEl = document.getElementById('pitchSpm');
+  const pitchSubEl = document.getElementById('pitchSub');
+  const pitchListEl = document.getElementById('pitchList');
+  const pitchStrokesEl = document.getElementById('pitchStrokes');
+
+  function renderPitches() {
+    pitchListEl.innerHTML = pitches.length
+      ? pitches.slice().reverse().map((p, i) =>
+          `<div class="lap-item" style="grid-template-columns:42px 1fr 1.2fr;">
+            <span>#${pitches.length - i}</span>
+            <span><strong>${p.spm.toFixed(1)} spm</strong></span>
+            <span style="text-align:right;">${p.sec.toFixed(2)}s/str (${p.n}回)</span>
+          </div>`).join('')
+      : '<div style="padding:12px;text-align:center;color:var(--muted);">まだ計測はありません</div>';
+  }
+  document.getElementById('pitchTapBtn').addEventListener('click', () => {
+    if (pitchStart === null) {
+      pitchStart = performance.now();
+      pitchSubEl.textContent = `状態: 計測中 (${pitchStrokesEl.value}ストローク後に再タップ)`;
+      beep(1000, 0.06);
+    } else {
+      const diffSec = (performance.now() - pitchStart) / 1000;
+      const n = Number(pitchStrokesEl.value);
+      const secPerStroke = diffSec / n;
+      const spm = 60 / secPerStroke;
+      pitchSpmEl.textContent = spm.toFixed(1);
+      pitchSubEl.textContent = `1ストローク: ${secPerStroke.toFixed(2)} 秒 / 状態: 完了`;
+      pitches.push({ spm, sec: secPerStroke, n });
+      localStorage.setItem('sm_v2_pitches', JSON.stringify(pitches));
+      pitchStart = null;
+      renderPitches();
+      beep(1500, 0.08);
+    }
+  });
+  document.getElementById('pitchClearBtn').addEventListener('click', () => {
+    pitches = [];
+    localStorage.setItem('sm_v2_pitches', '[]');
+    pitchSpmEl.textContent = '--.-';
+    pitchSubEl.textContent = '1ストローク: --.-- 秒 / 状態: 待機中';
+    pitchStart = null;
+    renderPitches();
+    showToast('ピッチ履歴を消去しました');
+  });
+
+  /* =========================
+     3. 複数チーム・サイクルタイマー
+  ========================= */
+  const defaultTeams = [
+    { id: 1, name: 'Aチーム', cycleSec: 60, sets: 10, delaySec: 0, color: '#1f6b45', sound: true },
+    { id: 2, name: 'Bチーム', cycleSec: 75, sets: 8, delaySec: 5, color: '#1e4b7a', sound: true },
+    { id: 3, name: 'Cチーム', cycleSec: 45, sets: 0, delaySec: 0, color: '#b85d00', sound: true }
+  ];
+  let teams = JSON.parse(localStorage.getItem('sm_v2_teams') || 'null') || defaultTeams;
+  teams.forEach(t => {
+    t.running = false;
+    t.elapsedMs = 0;
+    t.lastBeepSec = null;
+    t._lastTs = 0;
+  });
+
+  function saveTeams() {
+    localStorage.setItem(
+      'sm_v2_teams',
+      JSON.stringify(teams.map(({ id, name, cycleSec, sets, delaySec, color, sound }) => ({
+        id, name, cycleSec, sets, delaySec, color, sound
+      })))
+    );
+  }
+
+  const cycleStripEl = document.getElementById('cycleStrip');
+  const teamListEl = document.getElementById('teamList');
+
+  function getTeamState(t) {
+    const cycleMs = Math.max(5, Number(t.cycleSec)) * 1000;
+    const delayMs = Math.max(0, Number(t.delaySec)) * 1000;
+    if (t.elapsedMs < delayMs) {
+      const rem = (delayMs - t.elapsedMs) / 1000;
+      return {
+        disp: fmtSec(rem),
+        setLabel: '待機',
+        status: t.running ? '遅延中' : '停止',
+        pct: 0,
+        done: false,
+        remSec: Math.ceil(rem)
+      };
+    }
+    const activeMs = t.elapsedMs - delayMs;
+    const curSet = Math.floor(activeMs / cycleMs) + 1;
+    if (t.sets > 0 && curSet > t.sets) {
+      return { disp: 'DONE', setLabel: `${t.sets}/${t.sets}`, status: '完了', pct: 100, done: true, remSec: -1 };
+    }
+    const inCycle = activeMs % cycleMs;
+    const remMs = cycleMs - inCycle;
+    const pct = (inCycle / cycleMs) * 100;
+    const setLabel = t.sets > 0 ? `${curSet}/${t.sets}` : `${curSet}本目`;
+    return {
+      disp: fmtSec(remMs / 1000),
+      setLabel,
+      status: t.running ? 'RUN' : 'PAUSE',
+      pct,
+      done: false,
+      remSec: Math.ceil(remMs / 1000)
+    };
+  }
+
+  function renderCycleStrip() {
+    cycleStripEl.innerHTML = teams.map(t => {
+      const state = getTeamState(t);
+      return `<div class="cycle-chip" data-id="${t.id}" style="border-left-color:${t.color}; opacity:${state.done ? 0.55 : 1};">
+        <div class="cycle-chip-head">
+          <span>${t.name}</span>
+          <span>${state.setLabel}</span>
+        </div>
+        <div class="cycle-chip-time">
+          <span>${state.disp}</span>
+          <span class="cycle-chip-sub">${state.status}</span>
+        </div>
+        <div class="cycle-progress"><div class="cycle-progress-fill" style="width:${state.pct}%; background:${t.color};"></div></div>
+      </div>`;
+    }).join('');
+
+    cycleStripEl.querySelectorAll('.cycle-chip').forEach(el => {
+      el.addEventListener('click', () => {
+        const tm = teams.find(x => x.id === Number(el.dataset.id));
+        if (!tm) return;
+        tm.running = !tm.running;
+        tm._lastTs = performance.now();
+        beep(tm.running ? 1100 : 650, 0.05);
+        renderCycleStrip();
+      });
+    });
+  }
+
+  function renderTeamEditor() {
+    teamListEl.innerHTML = teams.map(t => `
+      <div class="team-card" style="border-left: 6px solid ${t.color};">
+        <div class="team-card-row" style="justify-content:space-between;">
+          <div style="display:flex; gap:6px; align-items:center;">
+            <input type="color" value="${t.color}" data-k="color" data-id="${t.id}">
+            <input type="text" value="${t.name}" data-k="name" data-id="${t.id}">
+          </div>
+          <div style="display:flex; gap:6px; align-items:center;">
+            <label><input type="checkbox" ${t.sound ? 'checked' : ''} data-k="sound" data-id="${t.id}"> 音</label>
+            <button class="mini-btn danger" data-del="${t.id}">削除</button>
+          </div>
+        </div>
+        <div class="team-card-row">
+          <label>サイクル(秒): <input type="number" min="5" max="600" value="${t.cycleSec}" data-k="cycleSec" data-id="${t.id}"></label>
+          <label>本数(0=∞): <input type="number" min="0" max="200" value="${t.sets}" data-k="sets" data-id="${t.id}"></label>
+          <label>遅延(秒): <input type="number" min="0" max="120" value="${t.delaySec}" data-k="delaySec" data-id="${t.id}"></label>
+        </div>
+      </div>
+    `).join('');
+
+    teamListEl.querySelectorAll('input').forEach(inp => {
+      inp.addEventListener('change', () => {
+        const tm = teams.find(x => x.id === Number(inp.dataset.id));
+        if (!tm) return;
+        const k = inp.dataset.k;
+        tm[k] = inp.type === 'checkbox' ? inp.checked : (inp.type === 'number' ? Number(inp.value) : inp.value);
+        saveTeams();
+        renderCycleStrip();
+      });
+    });
+
+    teamListEl.querySelectorAll('[data-del]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        if (teams.length <= 1) {
+          showToast('最低1チーム必要です');
+          return;
+        }
+        teams = teams.filter(x => x.id !== Number(btn.dataset.del));
+        saveTeams();
+        renderTeamEditor();
+        renderCycleStrip();
+      });
+    });
+  }
+
+  document.getElementById('addTeamBtn').addEventListener('click', () => {
+    const id = Date.now();
+    teams.push({
+      id,
+      name: `${String.fromCharCode(65 + (teams.length % 26))}チーム`,
+      cycleSec: 60,
+      sets: 10,
+      delaySec: 0,
+      color: '#6b3fa0',
+      sound: true,
+      running: false,
+      elapsedMs: 0,
+      lastBeepSec: null,
+      _lastTs: 0
+    });
+    saveTeams();
+    renderTeamEditor();
+    renderCycleStrip();
+  });
+
+  document.getElementById('cycleAllStartBtn').addEventListener('click', () => {
+    const now = performance.now();
+    teams.forEach(t => { t.running = true; t._lastTs = now; });
+    beep(1200, 0.08);
+    renderCycleStrip();
+  });
+  document.getElementById('cycleAllPauseBtn').addEventListener('click', () => {
+    teams.forEach(t => { t.running = false; });
+    beep(650, 0.08);
+    renderCycleStrip();
+  });
+  document.getElementById('cycleAllResetBtn').addEventListener('click', () => {
+    teams.forEach(t => { t.running = false; t.elapsedMs = 0; t.lastBeepSec = null; });
+    renderCycleStrip();
+    beep(500, 0.08);
+  });
+
+  /* =========================
+     メインループ
+  ========================= */
+  function tick(now) {
+    if (running) {
+      elapsed = now - startTs;
+      dispTotal.textContent = fmtTime(elapsed);
+    }
+
+    let anyCycleUpdate = false;
+    teams.forEach(t => {
+      if (!t.running) return;
+      const dt = now - (t._lastTs || now);
+      t._lastTs = now;
+      t.elapsedMs += dt;
+      anyCycleUpdate = true;
+
+      const st = getTeamState(t);
+      if (t.sound && !st.done && st.remSec !== t.lastBeepSec) {
+        if (st.remSec === 3 || st.remSec === 2 || st.remSec === 1) {
+          // 残り3・2・1秒の予告音（ピッ）
+          beep(880, 0.06, 0.12);
+        } else if (st.remSec === Number(t.cycleSec) && t.elapsedMs > Number(t.delaySec) * 1000 + 200) {
+          // 出発タイミングの合図音（ピーッ）
+          beep(1760, 0.22, 0.18);
+        }
+        t.lastBeepSec = st.remSec;
+      }
+      if (st.done) t.running = false;
+    });
+
+    if (anyCycleUpdate) renderCycleStrip();
+    requestAnimationFrame(tick);
+  }
+
+  // 初期化
+  renderLaps();
+  renderPitches();
+  renderTeamEditor();
+  renderCycleStrip();
+  requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>
